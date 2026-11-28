@@ -60,6 +60,7 @@ export class WhatsApp extends EventEmitter {
       }
     })
     this.sock = sock
+    this.pullOfflineBacklog(sock)
 
     sock.ev.on('creds.update', saveCreds)
 
@@ -155,6 +156,28 @@ export class WhatsApp extends EventEmitter {
         this.emit('message-changed', chatId, key.id)
       }
     })
+  }
+
+  /**
+   * WhatsApp hands over messages queued while we were offline in batches, one batch per
+   * request. Baileys only asks once, so with a backlog of more than one batch delivery
+   * stalls, and new messages and receipts never arrive. Keep asking whenever the stream
+   * goes quiet, until WhatsApp says the backlog is done.
+   */
+  pullOfflineBacklog(sock) {
+    let started = false
+    let done = false
+    let lastFrame = 0
+    sock.ws.on('CB:ib,,offline_preview', () => { started = true; lastFrame = Date.now() })
+    sock.ws.on('CB:ib,,offline', () => { done = true })
+    sock.ws.on('frame', frame => { if (frame?.attrs?.offline != null) lastFrame = Date.now() })
+    const timer = setInterval(() => {
+      if (done || this.sock !== sock) return clearInterval(timer)
+      if (!started || Date.now() - lastFrame < 3000) return
+      lastFrame = Date.now()
+      sock.sendNode({ tag: 'ib', attrs: {}, content: [{ tag: 'offline_batch', attrs: { count: '100' } }] })
+        .catch(err => console.warn('[wa] offline batch request failed:', err.message))
+    }, 1000)
   }
 
   /** Wipe local chats and media if a different WhatsApp account than before has linked. */

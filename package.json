@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-translate-client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Local WhatsApp client with automatic translation via Codex models",
