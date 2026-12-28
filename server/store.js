@@ -121,7 +121,7 @@ export function ignoredJid(jid) {
 export function listChats() {
   return db.prepare(`
     SELECT c.*, COALESCE(c.name, ct.name, ct.notify, ct.verified_name) AS display_name,
-      m.text AS last_text, m.type AS last_type, m.from_me AS last_from_me, m.status AS last_status,
+      substr(m.text, 1, 180) AS last_text, m.type AS last_type, m.from_me AS last_from_me, m.status AS last_status,
       s.enabled AS tr_enabled
     FROM chats c
     LEFT JOIN contacts ct ON ct.id = c.id
@@ -285,6 +285,11 @@ export function saveMessageRow(r) {
   }
 }
 
+/** Text kept on this Mac only, e.g. what a voice message says. */
+export function setLocalText(chatId, id, text) {
+  db.prepare('UPDATE messages SET text = ? WHERE chat_id = ? AND id = ?').run(text, chatId, id)
+}
+
 export function getMessage(chatId, id) {
   return db.prepare('SELECT * FROM messages WHERE chat_id = ? AND id = ?').get(chatId, id)
 }
@@ -301,8 +306,10 @@ const KNOWN_TYPES = new Set(['text', 'revoked', ...Object.values(MEDIA_TYPES)])
 
 /** Re-parse stored messages whose type the parser didn't understand when they were saved. */
 export function reparseUnknown() {
-  const rows = db.prepare('SELECT chat_id, id, type, raw_json FROM messages WHERE raw_json IS NOT NULL').all()
-    .filter(r => !KNOWN_TYPES.has(r.type))
+  const parserVersion = 1 // bump when support for a previously unknown type lands
+  if (getSetting('parserVersion') === parserVersion) return 0
+  const rows = db.prepare(`SELECT chat_id, id, type, raw_json FROM messages
+    WHERE raw_json IS NOT NULL AND type NOT IN (${[...KNOWN_TYPES].map(() => '?')})`).all(...KNOWN_TYPES)
   tx(() => {
     for (const r of rows) {
       const parsed = parseMessage(JSON.parse(r.raw_json, BufferJSON.reviver))
@@ -314,6 +321,7 @@ export function reparseUnknown() {
       }
     }
   })
+  setSetting('parserVersion', parserVersion)
   return rows.length
 }
 
@@ -408,12 +416,4 @@ export function contextBefore(chatId, ts, excludeId = '', limit = 3) {
       from: r.from_me ? 'me' : (isJidGroup(chatId) ? (contactName(r.sender) || r.push_name || 'them') : 'them'),
       text: r.text.length > 500 ? r.text.slice(0, 500) + '…' : r.text
     }))
-}
-
-/** Incoming text messages that still need translating into `lang`. */
-export function untranslated(chatId, lang, limit = 60) {
-  return db.prepare(`SELECT m.chat_id, m.id, m.text, m.ts FROM messages m
-    LEFT JOIN translations t ON t.chat_id = m.chat_id AND t.msg_id = m.id AND t.lang = ?
-    WHERE m.chat_id = ? AND m.from_me = 0 AND m.text IS NOT NULL AND TRIM(m.text) <> '' AND t.msg_id IS NULL
-    ORDER BY m.ts DESC LIMIT ?`).all(lang, chatId, limit)
 }

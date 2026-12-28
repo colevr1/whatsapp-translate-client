@@ -8,7 +8,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # the app may still be next to this script, or already moved to Applications
 APP=""
-for candidate in "$HERE/WhatsApp Translate.app" "/Applications/WhatsApp Translate.app" "$HOME/Applications/WhatsApp Translate.app"; do
+for candidate in "$HERE/WhatsApp Translate.app" "/Applications/WhatsApp Translate.app" "/Applications/Utilities/WhatsApp Translate.app" "$HOME/Applications/WhatsApp Translate.app"; do
   [ -d "$candidate" ] && { APP="$candidate"; break; }
 done
 ORIG_PATH="$PATH"
@@ -36,7 +36,12 @@ if [ -n "$APP" ]; then
 fi
 
 # 1. Codex CLI
-if CODEX="$(command -v codex)"; then
+CPU="$(uname -m)"
+[ "$CPU" = x86_64 ] && CPU=x64
+if [ -n "$APP" ] && [ -x "$APP/Contents/Resources/codex/$CPU/codex" ]; then
+  CODEX="$APP/Contents/Resources/codex/$CPU/codex"
+  ok "Using the Codex CLI included with WhatsApp Translate"
+elif CODEX="$(command -v codex)"; then
   ok "Codex CLI is installed ($CODEX)"
 else
   bold "Installing the Codex CLI…"

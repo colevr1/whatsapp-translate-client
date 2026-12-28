@@ -1,8 +1,8 @@
 // macOS desktop shell: runs the local server in-process and shows it in a window.
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
+import { codexBinary } from '../server/codex.js'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,24 +15,6 @@ app.setName(APP_NAME)
 process.on('uncaughtException', err => console.error('[main] uncaught exception:', err))
 process.on('unhandledRejection', err => console.error('[main] unhandled rejection:', err))
 if (!app.requestSingleInstanceLock()) app.exit(0)
-
-// Apps opened from Finder get a bare PATH (/usr/bin:/bin:...), so `codex` (and the
-// `node` an npm-installed codex needs) wouldn't be found. Borrow the login shell's PATH.
-function fixPath() {
-  let shellPath = ''
-  try {
-    const out = execFileSync(process.env.SHELL || '/bin/zsh', ['-ilc', 'printf "__P__%s__P__" "$PATH"'],
-      { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })
-    shellPath = out.match(/__P__(.*)__P__/)?.[1] || ''
-  } catch {}
-  const parts = [
-    ...shellPath.split(':'),
-    path.join(os.homedir(), '.local/bin'), // Codex standalone installer
-    '/opt/homebrew/bin', '/usr/local/bin',
-    ...(process.env.PATH || '').split(':')
-  ].filter(Boolean)
-  process.env.PATH = [...new Set(parts)].join(':')
-}
 
 // In the packaged app, keep a log file for troubleshooting.
 function setupLogging() {
@@ -48,9 +30,10 @@ function setupLogging() {
   }
 }
 
-function codexStatus() {
+async function codexStatus() {
+  const bin = await codexBinary
   return new Promise(resolve => {
-    execFile('codex', ['login', 'status'], { timeout: 15000 }, (err, stdout, stderr) => {
+    execFile(bin, ['login', 'status'], { timeout: 15000 }, (err, stdout, stderr) => {
       if (err?.code === 'ENOENT') return resolve('missing')
       resolve(err ? 'logged-out' : 'ok')
     })
@@ -113,7 +96,6 @@ app.on('activate', () => { if (!mainWindow && serverUrl) createWindow() })
 
 app.whenReady().then(async () => {
   if (app.isPackaged) setupLogging()
-  fixPath()
   if (!app.isPackaged) app.dock?.setIcon(path.join(ROOT, 'build/icon.png'))
 
   // the server reads these when imported

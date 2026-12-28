@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS messages (
   raw_json TEXT,
   PRIMARY KEY (chat_id, id)
 );
+CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages (sender);
+CREATE INDEX IF NOT EXISTS idx_messages_id ON messages (id);
 CREATE INDEX IF NOT EXISTS idx_messages_chat_ts ON messages (chat_id, ts);
 
 CREATE TABLE IF NOT EXISTS reactions (
@@ -110,4 +112,13 @@ export function getSetting(key, fallback = null) {
 export function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, JSON.stringify(value))
+}
+
+// Older releases copied the old default into every newly opened chat.
+// NULL tracks the current recommendation. Future manual pins stay intact.
+if (!getSetting('automaticModelMigration')) {
+  tx(() => {
+    db.prepare('UPDATE chat_settings SET model = NULL WHERE model = ?').run('gpt-6-luna')
+    setSetting('automaticModelMigration', true)
+  })
 }

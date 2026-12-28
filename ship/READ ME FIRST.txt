@@ -1,40 +1,45 @@
-WhatsApp Translate
-==================
+WhatsApp Translate for Mac
+==========================
 
-A WhatsApp client for your Mac that translates your chats automatically.
+Installing or updating
+----------------------
+1. Quit the previous version with ⌘Q. Closing the window keeps it running.
+2. Drag WhatsApp Translate.app into Applications. Replace the old copy
+   if prompted. Your chats and linked account are stored separately.
+3. Open WhatsApp Translate from Applications.
 
-Setup (once)
-------------
-1. (Optional) Drag "WhatsApp Translate.app" into your Applications folder.
+The app includes Codex. If you need to sign in, run Setup Codex.command
+and follow the steps in your browser. If macOS blocks the app or script
+because it is not notarized, check that you trust the download and use
+System Settings → Privacy & Security → Open Anyway.
 
-2. Double-click "Setup Codex.command".
-   macOS will block it the first time, saying it can't verify the file,
-   because it doesn't come from the App Store. To allow it:
-     a. Click "Done" in that message.
-     b. Open System Settings → Privacy & Security, scroll down to
-        "Setup Codex.command was blocked", and click "Open Anyway".
-     c. Enter your Mac password, then click "Open Anyway" once more.
-   You only need to do this once.
+If a QR code appears, scan it on your phone from WhatsApp → Settings →
+Linked devices → Link a device.
 
-   The setup then runs in a Terminal window:
-   - it installs the Codex CLI if you don't have it;
-   - it opens your browser so you can sign in with your ChatGPT account;
-   - it unblocks the app, opens it, and closes the window.
+Reading and replying
+--------------------
+Choose a chat. Translation starts automatically in new chats.
+Read in sets the language for incoming messages. Send in sets the language
+for replies. Both menus offer Moroccan Darija (Arabic) and Moroccan
+Darija (Latin). Latin uses chat spelling such as "sba7 lkhir".
 
-3. In WhatsApp Translate, scan the QR code with your phone:
-   WhatsApp → Settings → Linked devices → Link a device.
+Press Enter or click Preview to review a translated reply. Edit it if
+needed, then choose Send translation or Send original. Turn Translate
+off to send directly. Use the sliders button to choose a Codex model.
 
-Using it
---------
-- Opening a chat turns translation on: messages you receive get an Italian
-  translation underneath, and what you type is translated into French.
-  Change the model and the languages per chat in the bar at the top.
-- Press Enter to see the translation of your message, then click
-  "Send translation" (you can edit it first), or "Send original".
-- Your chats, photos and files are stored only on your Mac.
-- Closing the window keeps the app running in the background. Quit with ⌘Q.
+Voice messages
+--------------
+Click Translate under a voice message you received to read what it says
+and its translation. Only you see them.
+To send one, preview a translation, click Create voice message, listen,
+then click Send voice message. The gear button sets the voice. With
+Codex, choosing another voice also changes it in ChatGPT.
+OpenAI's rules ask you to tell people the voice is AI.
 
 Good to know
 ------------
-- Translation uses your own ChatGPT/Codex account and its usage limits.
-- This is an unofficial WhatsApp client, so use it at your own risk.
+Codex uses your ChatGPT account and its usage limits. Translation sends
+each message and up to three earlier messages to OpenAI. Your local chat
+history and media stay on this Mac.
+
+This is an unofficial WhatsApp client.

@@ -9,6 +9,11 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <div id="startup" class="startup" role="status">
+    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+    Loading chats…
+  </div>
+
   <!-- Login -->
   <section id="login" class="login hidden">
     <div class="login-card">
@@ -37,16 +42,27 @@
             <div id="sync-status" class="muted small"></div>
           </div>
         </div>
-        <button id="logout" class="icon-btn" title="Log out">⏻</button>
+        <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2v.1a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1A1.7 1.7 0 0 0 3 14.1h-.1a2 2 0 1 1 0-4H3a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1A2 2 0 1 1 19.8 7l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+        <button id="logout" class="icon-btn" title="Log out" aria-label="Log out">
+          <svg viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-13 5 5-5 5M8 12h12"/></svg>
+        </button>
       </header>
-      <div class="search"><input id="search" type="search" placeholder="Search chats"></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search" type="search" placeholder="Search chats" aria-label="Search chats">
+      </div>
+      <div id="list-status" class="loading" role="status"></div>
       <ul id="chat-list" class="chat-list"></ul>
     </aside>
 
     <section class="conversation">
       <div id="empty" class="empty">
-        <h2>WhatsApp Translate</h2>
-        <p class="muted">Select a chat. Turn on 🌐 in a chat to translate messages automatically.</p>
+        <img src="/icon.png" alt="" width="120" height="120">
+        <h2>Select a chat to get started</h2>
+        <p>Choose <b>Read in</b> for incoming messages and <b>Send in</b> for replies. You can edit each translation before you send it.</p>
+        <p class="muted small">New chats translate automatically. Codex sends messages and recent context to OpenAI. You can turn translation off in each chat.</p>
       </div>
 
       <div id="chat" class="chat hidden">
@@ -57,23 +73,28 @@
             <div id="chat-name"></div>
             <div id="chat-sub" class="muted small"></div>
           </div>
-          <div class="tr-bar">
-            <label class="toggle" title="Automatic translation">
-              <input id="tr-enabled" type="checkbox"><span>🌐 Translate</span>
-            </label>
-            <label class="field">Model
-              <select id="tr-model"></select>
-            </label>
-            <label class="field" title="Your language: incoming messages are translated into it">Mine
-              <select id="tr-origin"></select>
-            </label>
-            <span class="arrow">⇄</span>
-            <label class="field" title="Their language: your messages are translated into it">Theirs
-              <select id="tr-dest"></select>
-            </label>
-          </div>
+          <label class="toggle">
+            <input id="tr-enabled" type="checkbox" role="switch">Translate
+          </label>
         </header>
-
+        <div class="tr-bar">
+          <label class="field">Read in
+            <select id="tr-origin" title="Translate incoming messages into this language"></select>
+          </label>
+          <label class="field">Send in
+            <select id="tr-dest" title="Preview replies in this language"></select>
+          </label>
+          <button id="options" class="icon-btn" aria-expanded="false" aria-controls="model-panel" aria-label="Translation settings" title="Translation settings">
+            <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          </button>
+        </div>
+        <div id="model-panel" class="hidden">
+          <label class="field">Codex model <select id="tr-model"></select></label>
+          <button id="refresh-models" class="btn ghost">Refresh models</button>
+          <span id="model-status" class="muted small" role="status"></span>
+          <p class="muted small">Codex sends each message and up to three preceding messages to OpenAI for translation.</p>
+        </div>
+        <div id="chat-status" class="loading hidden" role="status"></div>
         <div id="messages" class="messages"></div>
 
         <footer class="composer-wrap">
@@ -87,33 +108,80 @@
             <button id="attach-cancel" class="icon-btn small">✕</button>
           </div>
           <div id="preview" class="preview hidden">
-            <div class="preview-label">Preview — check the translation, then send</div>
+            <div class="preview-label">Review your reply before sending</div>
             <div class="preview-bubble">
-              <div id="preview-original" class="preview-original"></div>
+              <div dir="auto" id="preview-original" class="preview-original"></div>
               <div class="translation out">
                 <div class="tr-label" id="preview-lang"></div>
-                <textarea id="preview-text" rows="1"></textarea>
+                <textarea dir="auto" aria-label="Edit translation" id="preview-text" rows="1"></textarea>
               </div>
             </div>
+            <div id="voice-box" class="voice-box hidden">
+              <div id="voice-status" class="muted small" role="status"></div>
+              <audio id="voice-audio" class="hidden" controls></audio>
+            </div>
             <div class="preview-actions">
-              <button id="preview-cancel" class="btn ghost">Edit</button>
+              <button id="preview-cancel" class="btn ghost">Edit original</button>
               <button id="preview-send-original" class="btn ghost">Send original</button>
-              <button id="preview-send" class="btn primary">Send translation ➤</button>
+              <button id="voice-create" class="btn ghost">Create voice message</button>
+              <button id="voice-send" class="btn primary hidden">Send voice message</button>
+              <button id="preview-send" class="btn primary">Send translation</button>
             </div>
           </div>
           <div class="composer">
-            <button id="attach-btn" class="icon-btn" title="Attach">📎</button>
+            <button id="attach-btn" class="icon-btn" title="Attach" aria-label="Attach a file">
+              <svg viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a6 6 0 1 1-8.5-8.5l8.5-8.5a4 4 0 0 1 5.7 5.7l-8.5 8.5a2 2 0 0 1-2.8-2.8L14 6"/></svg>
+            </button>
             <input id="file" type="file" class="hidden">
-            <textarea id="input" rows="1" placeholder="Type a message"></textarea>
-            <button id="send" class="icon-btn send" title="Send">➤</button>
+            <textarea dir="auto" aria-label="Message" id="input" rows="1" placeholder="Type a message"></textarea>
+            <button id="send" class="btn primary">Send</button>
           </div>
         </footer>
       </div>
     </section>
   </main>
 
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" autocomplete="off">
+      <h2 id="settings-title">Voice messages</h2>
+      <p class="muted small">Send your translations as voice messages, spoken by OpenAI. OpenAI’s rules ask you to tell people the voice is AI.</p>
+      <label class="row">Create voices with
+        <select id="v-provider">
+          <option value="codex">Codex (ChatGPT sign-in, no API key)</option>
+          <option value="api">OpenAI API (your API key, paid per use)</option>
+        </select></label>
+      <div data-provider="codex">
+        <p class="muted small">Uses an experimental Codex feature, so a Codex update could break it. It records as it speaks, so long messages take longer.</p>
+        <label class="row">Voice <select id="v-codex-voice"></select></label>
+        <p class="muted small">This is your ChatGPT voice: saving a different one here also changes it in ChatGPT.</p>
+      </div>
+      <div data-provider="api">
+        <label class="row">OpenAI API key
+          <input id="v-key" type="password" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="muted small"><span id="v-key-status"></span>
+          <button id="v-key-remove" type="button" class="btn ghost hidden">Remove key</button>
+          <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get a key</a></p>
+        <label class="row">Voice model <select id="v-model"></select></label>
+        <label class="row">Voice <select id="v-voice"></select></label>
+        <label class="row">Speed <span id="v-speed-label" class="muted"></span>
+          <input id="v-speed" type="range" step="0.05"></label>
+        <label class="row">Reasoning effort <select id="v-effort"></select></label>
+      </div>
+      <label class="row">Speaking style (optional)
+        <textarea id="v-style" rows="2" maxlength="500" placeholder="For example: warm and relaxed, a bit playful"></textarea></label>
+      <audio id="v-audio" class="hidden" controls></audio>
+      <p id="v-status" class="small" role="status"></p>
+      <div class="preview-actions">
+        <button id="v-close" type="button" class="btn ghost">Close</button>
+        <button id="v-test" type="button" class="btn ghost">Save and test voice</button>
+        <button id="v-save" type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="lightbox" class="lightbox hidden"><img alt=""></div>
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

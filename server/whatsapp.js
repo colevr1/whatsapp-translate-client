@@ -300,6 +300,9 @@ export class WhatsApp extends EventEmitter {
       this.emit('message-changed', chatId, id)
       return file
     } catch (err) {
+      // a file I just sent: sendMedia() stored it while this was running
+      const saved = store.getMessage(chatId, id)?.media_path
+      if (saved && fs.existsSync(path.join(MEDIA_DIR, saved))) return saved
       // the phone answered the re-upload request but no longer has the file
       const gone = /Failed to re-upload media/.test(err?.message || '')
       store.setMediaState(chatId, id, gone ? 'gone' : 'failed')
@@ -332,10 +335,12 @@ export class WhatsApp extends EventEmitter {
     return { chatId: store.canonical(sent.key.remoteJid), id: sent.key.id }
   }
 
-  async sendMedia(chatId, { buffer, mimetype, fileName, caption, replyTo }) {
+  async sendMedia(chatId, { buffer, mimetype, fileName, caption, replyTo, voice }) {
     this.requireOpen()
     let content
-    if (mimetype.startsWith('image/') && mimetype !== 'image/svg+xml') content = { image: buffer, caption, mimetype }
+    // ptt ("push to talk") makes it a voice message instead of an audio file
+    if (voice) content = { audio: buffer, mimetype, ptt: true, seconds: voice.seconds, waveform: voice.waveform }
+    else if (mimetype.startsWith('image/') && mimetype !== 'image/svg+xml') content = { image: buffer, caption, mimetype }
     else if (mimetype.startsWith('video/')) content = { video: buffer, caption, mimetype }
     else if (mimetype.startsWith('audio/')) content = { audio: buffer, mimetype }
     else content = { document: buffer, mimetype, fileName, caption }
